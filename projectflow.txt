@@ -1,9 +1,242 @@
 -------------------------Setting up project structure---------------------------
 
-1. Create repo, clone it in local
-2. Create a virtual environment named 'churn' - conda create -n atlas python=3.10
-3. Activate the virtual environment - conda activate churn
+1. Create repo "customer-churn-predictor", clone it in local
+2. Create a virtual environment named 'churnenv' - conda create -n churnenv python=3.10
+3. Activate the virtual environment - conda activate churnenv
 4. pip install cookiecutter
 5. cookiecutter -c v1 https://github.com/drivendata/cookiecutter-data-science
 6. Rename src.models -> src.model
 7. git add - commit - push
+
+-------------------------Setup MLFlow on Dagshub---------------------------
+8. Go to: https://dagshub.com/dashboard
+9. Create > New Repo > Connect a repo > (Github) Connect > Select your repo > Connect
+10. Copy experiment tracking url and code snippet. (Also try: Go To MLFlow UI)
+11. pip install dagshub & mlflow
+
+12. Run the exp notebooks (baseline model experiments logged to MLflow)
+13. git add - commit - push
+
+14. dvc init
+15. create a local folder as "local_s3" (temporary work)
+16. on terminal - "dvc remote add -d mylocal local_s3"
+
+17. Add code to below files/folders inside src dir:
+    - logger
+    - data_ingestion.py        (download/load Telco churn dataset)
+    - data_preprocessing.py    (handle missing values, fix dtypes e.g. TotalCharges)
+    - feature_engineering.py   (encoding, scaling, tenure buckets, ratios)
+    - model_building.py        (Logistic Regression baseline -> RF/XGBoost)
+    - model_evaluation.py      (precision, recall, F1, ROC-AUC, PR-curve, SHAP)
+    - register_model.py        (push best model to MLflow model registry)
+18. add file - dvc.yaml (till model_evaluation.metrics)
+19. add file - params.yaml (test_size, model params, class-imbalance strategy e.g. SMOTE/class_weight)
+20. DVC pipeline is ready to run - dvc repro
+21. Once done - dvc status
+22. git add - commit - push
+
+23. Need to add S3 as remote storage - Create IAM User (keep cred) and S3 bucket
+24. pip install - dvc[s3] & awscli
+25. Checking/deleting dvc remote (optional) - [dvc remote list & dvc remote remove <name>]
+26. Set aws cred - aws configure
+27. Add s3 as dvc remote storage - dvc remote add -d myremote s3://<bucket-name>
+
+28. Create new dir - flask_app | Inside that, add rest of the files and dir
+    (routes for: single customer prediction, batch prediction via CSV upload)
+29. pip install flask and run the app (dvc push - to push data to S3)
+
+30. pip freeze > requirements.txt
+31. Add .github/workflows/ci.yaml file
+
+32. Create key token on Dagshub for auth: Go to dagshub repo > Your settings > Tokens > Generate new token
+    >> Please make sure to save token <<
+    >> Add this auth token to github secret&var and update on ci file
+
+33. Add dir "tests"&"scripts" and files within. This will contain our test related scripts for CI.
+    (test_data_ingestion, test_preprocessing, test_model_signature, test_model_performance)
+
+>>>>> Moving to Docker <<<<<
+34. pip install pipreqs
+35. cd flask_app & do "pipreqs . --force"
+36. Add dockerfile and start docker-desktop in background
+    Also before proceeding make sure: [switch the mlflow server setup to param version, change cmd on dockerfile]
+37. go to root dir and: "docker build -t churn-predictor:latest ."
+38. Try running the image: "docker run -p 8888:5000 churn-predictor:latest"
+    - This run may give env var error if secrets not passed...expected
+    - alternate: docker run -p 8888:5000 -e CHURN_APP_TOKEN=<your_token> churn-predictor:latest
+    - docker push youruser/churn-predictor:latest (optional)
+    - optional: try to delete image locally and pull it from dockerhub and run (optional)
+
+39. Setup aws services for below secrets and variables:
+	AWS_ACCESS_KEY_ID
+	AWS_SECRET_ACCESS_KEY
+	AWS_REGION
+	ECR_REPOSITORY (churn-predictor)
+    AWS_ACCOUNT_ID
+   (Also add this permission to the IAM user: AmazonEC2ContainerRegistryFullAccess)
+
+40. Execute CICD pipeline till the stage where we build and push image to ECR.
+
+
+----------------------------------------------------------------------------------
+*********Setup required before moving to EKS deployment*********
+----------------------------------------------------------------------------------
+* Run the following in PowerShell to see the AWS CLI path being used: Get-Command aws
+If the path points to your Anaconda environment (e.g., C:\Users\Personal\anaconda3\...), it's a conflicting installation.
+
+* Uninstall Python-Based AWS CLI (Remove the conflicting AWS CLI from your Python environment): pip uninstall awscli
+* Verify it's uninstalled: aws --version
+* Update Environment Variables:
+> Make sure the .msi AWS CLI path is in your system PATH (usually installed at C:\Program Files\Amazon\AWSCLIV2\aws.exe).
+> Add it to your PATH if missing: Control Panel > System > Advanced System Settings > Environment Variables > Path
+> Test AWS CLI Again: aws --version
+----------------------------------------------------------------------------------
+
+* Download kubectl: Invoke-WebRequest -Uri "https://dl.k8s.io/release/v1.28.2/bin/windows/amd64/kubectl.exe" -OutFile "kubectl.exe"
+* Locate the Download: Get-Location
+* Move kubectl.exe to a directory in your system PATH, such as C:\Windows\System32: Move-Item -Path .\kubectl.exe -Destination "C:\Windows\System32"
+* Test if kubectl is properly installed: kubectl version --client
+
+* Download eksctl: Invoke-WebRequest -Uri "https://github.com/weaveworks/eksctl/releases/download/v0.158.0/eksctl_Windows_amd64.zip" -OutFile "eksctl.zip"
+* Extract eksctl: Expand-Archive -Path .\eksctl.zip -DestinationPath .
+* Move the extracted eksctl.exe file to C:\Windows\System32 or any folder in your system PATH: Move-Item -Path .\eksctl.exe -Destination "C:\Windows\System32\eksctl.exe"
+----------------------------------------------------------------------------------
+* Verify AWS CLI: aws --version
+* Verify kubectl: kubectl version --client
+* Verify eksctl: eksctl version
+----------------------------------------------------------------------------------
+
+41. Create an EKS cluster:
+    eksctl create cluster --name churn-app-cluster --region us-east-1 --nodegroup-name churn-app-nodes --node-type t3.small --nodes 1 --nodes-min 1 --nodes-max 1 --managed
+
+42. Update kubectl Config (eksctl auto-updates it, but verify manually):
+    aws eks --region us-east-1 update-kubeconfig --name churn-app-cluster
+
+43. Check EKS Cluster Configuration:
+    aws eks list-clusters
+
+44. Delete cluster (optional):
+    eksctl delete cluster --name churn-app-cluster --region us-east-1
+    Also verify: eksctl get cluster --region us-east-1
+
+45. Verify the cluster status:
+    aws eks --region us-east-1 describe-cluster --name churn-app-cluster --query "cluster.status"
+
+46. Check cluster connectivity:
+    kubectl get nodes
+
+47. Check the namespaces:
+    kubectl get namespaces
+
+48. Verify the deployment:
+    kubectl get pods
+    kubectl get svc
+
+49. Deploy the app on EKS via CICD pipeline
+    >> edit ci.yaml, deployment.yaml, dockerfile
+    >> Also edit the security group for nodes and edit inbound rule for 5000 port
+
+50. Once the LoadBalancer service is up, get the external IP:
+    kubectl get svc churn-app-service
+
+51. Try external-ip:5000 directly on url or on terminal:
+    curl http://external-ip:5000
+
+
+>>>>>>>>>> Prometheus Server Setup <<<<<<<<<<
+
+52. Launch an Ubuntu EC2 Instance for Prometheus: t3.medium, 20GB disk (general-purpose SSD)
+    Security Group: allow inbound on 9090 (Prometheus Web UI), 22 (SSH)
+
+53. SSH into the EC2 Instance:
+    ssh -i your-key.pem ubuntu@your-ec2-public-ip
+
+54. Update packages: sudo apt update && sudo apt upgrade -y
+
+55. Download Prometheus:
+    wget https://github.com/prometheus/prometheus/releases/download/v2.46.0/prometheus-2.46.0.linux-amd64.tar.gz
+    tar -xvzf prometheus-2.46.0.linux-amd64.tar.gz
+    mv prometheus-2.46.0.linux-amd64 prometheus
+
+56. Move files to standard paths:
+    sudo mv prometheus /etc/prometheus
+    sudo mv /etc/prometheus/prometheus /usr/local/bin/
+
+57. Create Prometheus Configuration:
+    >> Open the file for editing: sudo nano /etc/prometheus/prometheus.yml
+    >> Edit the File:
+
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "churn-app"
+    static_configs:
+      - targets: ["<your-loadbalancer-dns>:5000"]  # Replace with your app's External IP/DNS
+
+    >> Save: ctrl+o -> enter -> ctrl+x
+    >> Verify: cat /etc/prometheus/prometheus.yml
+
+58. Locate the Prometheus Binary:
+    which prometheus
+
+59. Run Prometheus with the config file:
+    /usr/local/bin/prometheus --config.file=/etc/prometheus/prometheus.yml
+
+
+>>>>>>>>>> Grafana Server Setup <<<<<<<<<<
+
+60. Launch an Ubuntu EC2 Instance for Grafana: t3.medium, 20GB disk
+    Security Group: allow inbound on 3000 (Grafana Web UI), 22 (SSH)
+
+61. SSH into the EC2 Instance:
+    ssh -i your-key.pem ubuntu@your-ec2-public-ip
+
+62. Update and upgrade system packages:
+    sudo apt update && sudo apt upgrade -y
+
+63. Download Grafana:
+    wget https://dl.grafana.com/oss/release/grafana_10.1.5_amd64.deb
+
+64. Install Grafana: sudo apt install ./grafana_10.1.5_amd64.deb -y
+
+65. Start the Grafana service: sudo systemctl start grafana-server
+
+66. Enable Grafana to start on boot: sudo systemctl enable grafana-server
+
+67. Verify the service is running: sudo systemctl status grafana-server
+
+68. Open Grafana web UI: http://<ec2-public-ip>:3000 (username/pass - admin)
+
+69. Add Prometheus as a Data Source: http://<prometheus-ec2-ip>:9090
+    click - Save and Test | Build dashboards (track prediction latency, request volume, churn-rate drift over time)
+
+
+----------------------------------------------------------------------------------
+
+AWS Resource Cleanup:
+
+* Delete deployment - kubectl delete deployment churn-app
+* Delete service - kubectl delete service churn-app-service
+* Delete env var secret - kubectl delete secret churn-secret
+* Delete EKS Cluster - eksctl delete cluster --name churn-app-cluster --region us-east-1
+* Verify Cluster Deletion - eksctl get cluster --region us-east-1
+* Delete artifacts of ECR and S3 (optional)
+* Validate if CloudFormation stacks are deleted.
+* Confirm service termination on AWS support chat.
+
+----------------------------------------------------------------------------------
+
+NOTES SPECIFIC TO CHURN PROJECT (not in the fraud template, added for this project):
+
+* EDA phase (before step 17): notebook exploring churn rate by contract type, tenure,
+  monthly charges, payment method; check class imbalance ratio; correlation heatmap.
+* Class imbalance handling must be decided BEFORE model_building.py is finalized -
+  put the choice (SMOTE / class_weight='balanced' / threshold tuning) in params.yaml
+  so it's tracked as an experiment parameter, not hardcoded.
+* model_evaluation.py should output SHAP summary plots to reports/figures/ - churn
+  stakeholders care about "why" a customer is flagged, not just the prediction.
+* Flask app should expose two endpoints: /predict (single customer JSON) and
+  /predict_batch (CSV upload) since churn use-cases usually need both.
+
+----------------------------------------------------------------------------------
