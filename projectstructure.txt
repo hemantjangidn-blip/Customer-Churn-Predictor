@@ -1,0 +1,71 @@
+customer-churn-predictor/
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yaml
+│
+├── data/
+│   ├── raw/
+│   │   └── telco_churn.csv
+│   │
+│   ├── interim/
+│   │
+│   └── processed/
+│
+├── notebooks/
+│   ├── 01_eda.ipynb
+│   ├── 02_baseline_experiments.ipynb
+│   └── 03_model_experiments.ipynb
+│
+├── reports/
+│   └── figures/
+│       ├── correlation_heatmap.png
+│       ├── churn_analysis.png
+│       ├── roc_curve.png
+│       ├── pr_curve.png
+│       └── shap_summary.png
+│
+├── src/
+│   ├── __init__.py
+│   │
+│   ├── logger/
+│   │   └── ...
+│   │
+│   ├── data_ingestion.py
+│   ├── data_preprocessing.py
+│   ├── feature_engineering.py
+│   ├── model_building.py
+│   ├── model_evaluation.py
+│   └── register_model.py
+│
+├── flask_app/
+│   ├── app.py
+│   ├── routes/
+│   │   ├── predict.py
+│   │   └── predict_batch.py
+│   ├── templates/
+│   └── requirements.txt
+│
+├── tests/
+│   ├── test_data_ingestion.py
+│   ├── test_preprocessing.py
+│   ├── test_model_signature.py
+│   └── test_model_performance.py
+│
+├── scripts/
+│   └── ...
+│
+├── models/
+│   └── ...
+│
+├── configs/
+│   └── ...
+│
+├── dvc.yaml
+├── params.yaml
+├── requirements.txt
+├── Dockerfile
+├── .dockerignore
+├── .gitignore
+├── README.md
+└── local_s3/
