@@ -1,0 +1,45 @@
+dataset_name: ibm_telco
+
+data:
+  file_path: data/raw/ibm_telco/Telco_customer_churn.xlsx
+  target_column: Churn Value
+
+preprocessing:
+  drop_columns:
+    - CustomerID
+    - Count
+    - Country
+    - State
+    - City
+    - Zip Code
+    - Lat Long
+    - Churn Label
+    - Churn Score
+    - CLTV
+    - Churn Reason
+
+  categorical_columns:
+    - Gender
+    - Senior Citizen
+    - Partner
+    - Dependents
+    - Phone Service
+    - Multiple Lines
+    - Internet Service
+    - Online Security
+    - Online Backup
+    - Device Protection
+    - Tech Support
+    - Streaming TV
+    - Streaming Movies
+    - Contract
+    - Paperless Billing
+    - Payment Method
+
+  numerical_columns:
+    - Tenure Months
+    - Monthly Charges
+    - Total Charges
+
+model:
+  default: logistic_regression

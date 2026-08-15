@@ -1,0 +1,28 @@
+dataset_name: churn_modelling
+
+data:
+  file_path: data/raw/churn_modelling/Churn_Modelling.csv
+  target_column: Exited
+
+preprocessing:
+  drop_columns:
+    - RowNumber
+    - CustomerId
+    - Surname
+
+  categorical_columns:
+    - Geography
+    - Gender
+
+  numerical_columns:
+    - CreditScore
+    - Age
+    - Tenure
+    - Balance
+    - NumOfProducts
+    - HasCrCard
+    - IsActiveMember
+    - EstimatedSalary
+
+model:
+  default: logistic_regression
