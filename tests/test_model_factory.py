@@ -1,4 +1,4 @@
-from src.model.model_factory import create_model
+from src.models.model_factory import create_model
 
 
 def test_create_logistic_regression():

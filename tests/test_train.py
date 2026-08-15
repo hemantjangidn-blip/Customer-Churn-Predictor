@@ -2,7 +2,7 @@ import numpy as np
 
 from sklearn.linear_model import LogisticRegression
 
-from src.model.train import predict_model, train_model
+from src.models.train import predict_model, train_model
 
 
 def test_train_model():

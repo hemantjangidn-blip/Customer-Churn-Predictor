@@ -8,26 +8,30 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
+from src.data.cleaning import clean_dataset
 from src.data.ingestion import load_data
 from src.data.validation import validate_dataframe
 from src.evaluation.metrics import calculate_classification_metrics
 from src.features.preprocessing import build_preprocessor
-from src.model.model_factory import create_model
-from src.model.train import train
+from src.models.compare import compare_models
+from src.models.model_factory import create_model
+from src.models.train import train_model
 from src.utils.config import load_config
 
 
 def prepare_dataset(
     config: dict[str, Any],
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """
-    Load, clean and validate a dataset using its configuration.
-    """
 
     file_path = config["data"]["file_path"]
     target_column = config["data"]["target_column"]
 
     df = load_data(file_path)
+
+    df = clean_dataset(
+        df,
+        dataset_name=config["dataset_name"],
+    )
 
     validate_dataframe(
         df,
@@ -59,10 +63,8 @@ def prepare_dataset(
 def build_training_pipeline(
     X_train: pd.DataFrame,
     config: dict[str, Any],
+    model_name: str,
 ) -> Pipeline:
-    """
-    Build preprocessing + model as one sklearn Pipeline.
-    """
 
     preprocessing_config = config["preprocessing"]
 
@@ -75,8 +77,6 @@ def build_training_pipeline(
             "numerical_columns"
         ),
     )
-
-    model_name = config["model"]["default"]
 
     model = create_model(model_name)
 
@@ -93,9 +93,6 @@ def build_training_pipeline(
 def run_training(
     config_path: str | Path,
 ) -> dict[str, Any]:
-    """
-    Execute the complete training workflow.
-    """
 
     config = load_config(config_path)
 
@@ -109,21 +106,76 @@ def run_training(
         stratify=y,
     )
 
-    pipeline = build_training_pipeline(
-        X_train,
-        config,
+    preprocessing_config = config["preprocessing"]
+
+    categorical_columns = preprocessing_config.get(
+        "categorical_columns"
     )
 
-    pipeline = train(
-        pipeline,
+    numerical_columns = preprocessing_config.get(
+        "numerical_columns"
+    )
+
+    model_candidates = config["model"]["candidates"]
+
+    comparison_results = compare_models(
+        X_train=X_train,
+        X_test=X_test,
+        y_train=y_train,
+        y_test=y_test,
+        model_names=model_candidates,
+        categorical_columns=categorical_columns,
+        numerical_columns=numerical_columns,
+    )
+    
+    selection_metric = config["model"].get(
+        "selection_metric",
+        "pr_auc",
+    )
+
+    if selection_metric not in comparison_results.columns:
+        raise ValueError(
+            f"Invalid selection metric: {selection_metric}. "
+            f"Available metrics: "
+            f"{list(comparison_results.columns)}"
+        )
+
+    comparison_results = comparison_results.sort_values(
+    by=selection_metric,
+    ascending=False,
+).reset_index(drop=True)
+
+    print("\nModel comparison:")
+    print(comparison_results.to_string(index=False))
+
+    best_model_name = comparison_results.iloc[0]["model"]
+
+    print(
+        f"\nSelected model: {best_model_name}"
+    )
+
+    print(
+        f"Selection metric: {selection_metric}"
+    )
+
+    best_pipeline = build_training_pipeline(
+        X_train,
+        config,
+        best_model_name,
+    )
+
+    best_pipeline = train_model(
+        best_pipeline,
         X_train,
         y_train,
     )
 
-    y_pred = pipeline.predict(X_test)
+    y_pred = best_pipeline.predict(X_test)
 
-    if hasattr(pipeline, "predict_proba"):
-        y_probability = pipeline.predict_proba(X_test)[:, 1]
+    if hasattr(best_pipeline, "predict_proba"):
+        y_probability = best_pipeline.predict_proba(
+            X_test
+        )[:, 1]
     else:
         y_probability = None
 
@@ -135,7 +187,8 @@ def run_training(
 
     dataset_name = config["dataset_name"]
 
-    model_directory = Path("model")
+    model_directory = Path("models")
+
     model_directory.mkdir(
         parents=True,
         exist_ok=True,
@@ -143,17 +196,18 @@ def run_training(
 
     model_path = (
         model_directory
-        / f"{dataset_name}_{config['model']['default']}.joblib"
+        / f"{dataset_name}_{best_model_name}.joblib"
     )
 
     joblib.dump(
-        pipeline,
+        best_pipeline,
         model_path,
     )
 
     return {
         "dataset": dataset_name,
-        "model": config["model"]["default"],
+        "model": best_model_name,
+        "comparison": comparison_results,
         "metrics": metrics,
         "model_path": str(model_path),
     }

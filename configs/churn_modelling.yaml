@@ -1,7 +1,7 @@
 dataset_name: churn_modelling
 
 data:
-  file_path: data/raw/churn_modelling/Churn_Modelling.csv
+  file_path: data/raw/Churn_Modelling.csv
   target_column: Exited
 
 preprocessing:
@@ -25,4 +25,9 @@ preprocessing:
     - EstimatedSalary
 
 model:
-  default: logistic_regression
+  selection_metric: pr_auc
+
+  candidates:
+    - logistic_regression
+    - random_forest
+    - gradient_boosting

@@ -1,7 +1,7 @@
 dataset_name: ibm_telco
 
 data:
-  file_path: data/raw/ibm_telco/Telco_customer_churn.xlsx
+  file_path: data/raw/Telco_customer_churn.xlsx
   target_column: Churn Value
 
 preprocessing:
@@ -42,4 +42,9 @@ preprocessing:
     - Total Charges
 
 model:
-  default: logistic_regression
+  selection_metric: pr_auc
+
+  candidates:
+    - logistic_regression
+    - random_forest
+    - gradient_boosting
