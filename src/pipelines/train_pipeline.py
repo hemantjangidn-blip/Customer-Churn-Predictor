@@ -120,20 +120,20 @@ def run_training(
 
     comparison_results = compare_models(
         X_train=X_train,
-        X_test=X_test,
         y_train=y_train,
-        y_test=y_test,
         model_names=model_candidates,
         categorical_columns=categorical_columns,
         numerical_columns=numerical_columns,
     )
-    
+
     selection_metric = config["model"].get(
         "selection_metric",
         "pr_auc",
     )
 
-    if selection_metric not in comparison_results.columns:
+    selection_column = f"{selection_metric}_mean"
+
+    if selection_column not in comparison_results.columns:
         raise ValueError(
             f"Invalid selection metric: {selection_metric}. "
             f"Available metrics: "
@@ -141,12 +141,16 @@ def run_training(
         )
 
     comparison_results = comparison_results.sort_values(
-    by=selection_metric,
-    ascending=False,
-).reset_index(drop=True)
+        by=selection_column,
+        ascending=False,
+    ).reset_index(drop=True)
 
     print("\nModel comparison:")
-    print(comparison_results.to_string(index=False))
+    print(
+        comparison_results.to_string(
+            index=False
+        )
+    )
 
     best_model_name = comparison_results.iloc[0]["model"]
 
@@ -155,7 +159,7 @@ def run_training(
     )
 
     print(
-        f"Selection metric: {selection_metric}"
+        f"Selection metric: mean {selection_metric}"
     )
 
     best_pipeline = build_training_pipeline(
