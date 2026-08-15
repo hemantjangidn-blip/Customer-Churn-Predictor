@@ -31,3 +31,7 @@ model:
     - logistic_regression
     - random_forest
     - gradient_boosting
+
+  tuning:
+    enabled: true
+    n_trials: 30

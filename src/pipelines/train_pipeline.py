@@ -16,6 +16,7 @@ from src.features.preprocessing import build_preprocessor
 from src.models.compare import compare_models
 from src.models.model_factory import create_model
 from src.models.train import train_model
+from src.models.tuning import tune_gradient_boosting
 from src.utils.config import load_config
 
 
@@ -64,6 +65,7 @@ def build_training_pipeline(
     X_train: pd.DataFrame,
     config: dict[str, Any],
     model_name: str,
+    model_params: dict[str, Any] | None = None,
 ) -> Pipeline:
 
     preprocessing_config = config["preprocessing"]
@@ -78,7 +80,10 @@ def build_training_pipeline(
         ),
     )
 
-    model = create_model(model_name)
+    model = create_model(
+        model_name,
+        params=model_params,
+    )
 
     pipeline = Pipeline(
         steps=[
@@ -116,6 +121,10 @@ def run_training(
         "numerical_columns"
     )
 
+    # --------------------------------------------------
+    # MODEL COMPARISON
+    # --------------------------------------------------
+
     model_candidates = config["model"]["candidates"]
 
     comparison_results = compare_models(
@@ -125,6 +134,10 @@ def run_training(
         categorical_columns=categorical_columns,
         numerical_columns=numerical_columns,
     )
+
+    # --------------------------------------------------
+    # MODEL SELECTION
+    # --------------------------------------------------
 
     selection_metric = config["model"].get(
         "selection_metric",
@@ -162,10 +175,73 @@ def run_training(
         f"Selection metric: mean {selection_metric}"
     )
 
+    # --------------------------------------------------
+    # HYPERPARAMETER TUNING
+    # --------------------------------------------------
+
+    tuning_config = config["model"].get(
+        "tuning",
+        {}
+    )
+
+    tuning_enabled = tuning_config.get(
+        "enabled",
+        False,
+    )
+
+    best_params = None
+
+    if tuning_enabled:
+
+        if best_model_name != "gradient_boosting":
+
+            print(
+                "\nTuning skipped: "
+                f"{best_model_name} has no tuning implementation."
+            )
+
+        else:
+
+            print(
+                "\nStarting Gradient Boosting tuning..."
+            )
+
+            tuning_result = tune_gradient_boosting(
+                X_train=X_train,
+                y_train=y_train,
+                categorical_columns=categorical_columns,
+                numerical_columns=numerical_columns,
+                n_trials=tuning_config.get(
+                    "n_trials",
+                    30,
+                ),
+            )
+
+            best_params = tuning_result["best_params"]
+
+            print(
+                "\nBest tuning parameters:"
+            )
+
+            for parameter, value in best_params.items():
+                print(
+                    f"{parameter}: {value}"
+                )
+
+            print(
+                f"\nBest tuning CV PR-AUC: "
+                f"{tuning_result['best_score']:.4f}"
+            )
+
+    # --------------------------------------------------
+    # FINAL MODEL TRAINING
+    # --------------------------------------------------
+
     best_pipeline = build_training_pipeline(
-        X_train,
-        config,
-        best_model_name,
+        X_train=X_train,
+        config=config,
+        model_name=best_model_name,
+        model_params=best_params,
     )
 
     best_pipeline = train_model(
@@ -174,7 +250,13 @@ def run_training(
         y_train,
     )
 
-    y_pred = best_pipeline.predict(X_test)
+    # --------------------------------------------------
+    # FINAL TEST EVALUATION
+    # --------------------------------------------------
+
+    y_pred = best_pipeline.predict(
+        X_test
+    )
 
     if hasattr(best_pipeline, "predict_proba"):
         y_probability = best_pipeline.predict_proba(
@@ -188,6 +270,10 @@ def run_training(
         y_pred,
         y_probability,
     )
+
+    # --------------------------------------------------
+    # SAVE MODEL
+    # --------------------------------------------------
 
     dataset_name = config["dataset_name"]
 
@@ -208,10 +294,15 @@ def run_training(
         model_path,
     )
 
+    # --------------------------------------------------
+    # RETURN RESULTS
+    # --------------------------------------------------
+
     return {
         "dataset": dataset_name,
         "model": best_model_name,
         "comparison": comparison_results,
         "metrics": metrics,
+        "best_params": best_params,
         "model_path": str(model_path),
     }
