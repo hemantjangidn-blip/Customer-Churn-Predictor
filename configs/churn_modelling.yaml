@@ -25,13 +25,22 @@ preprocessing:
     - EstimatedSalary
 
 model:
-  selection_metric: pr_auc
-
   candidates:
     - logistic_regression
     - random_forest
     - gradient_boosting
 
+  selection_metric: pr_auc
+
+  production_model: gradient_boosting
+
+  artifact_path: models/churn_modelling_gradient_boosting.joblib
+
   tuning:
     enabled: true
     n_trials: 30
+
+threshold:
+  enabled: true
+  metric: f1
+  default: 0.50

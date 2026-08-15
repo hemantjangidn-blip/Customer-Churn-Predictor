@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -12,7 +11,9 @@ from src.data.cleaning import clean_dataset
 from src.data.ingestion import load_data
 from src.data.validation import validate_dataframe
 from src.evaluation.metrics import calculate_classification_metrics
+from src.evaluation.threshold import find_cv_threshold
 from src.features.preprocessing import build_preprocessor
+from src.models.artifact import save_model_artifact
 from src.models.compare import compare_models
 from src.models.model_factory import create_model
 from src.models.train import train_model
@@ -234,7 +235,7 @@ def run_training(
             )
 
     # --------------------------------------------------
-    # FINAL MODEL TRAINING
+    # BUILD FINAL MODEL PIPELINE
     # --------------------------------------------------
 
     best_pipeline = build_training_pipeline(
@@ -243,6 +244,82 @@ def run_training(
         model_name=best_model_name,
         model_params=best_params,
     )
+
+    # --------------------------------------------------
+    # THRESHOLD SELECTION
+    # --------------------------------------------------
+
+    threshold_config = config.get(
+        "threshold",
+        {}
+    )
+
+    threshold_enabled = threshold_config.get(
+        "enabled",
+        False,
+    )
+
+    threshold_metric = threshold_config.get(
+        "metric",
+        "f1",
+    )
+
+    best_threshold = 0.50
+
+    if threshold_enabled:
+
+        if not hasattr(
+            best_pipeline,
+            "predict_proba",
+        ):
+            raise ValueError(
+                "Threshold optimization requires "
+                "predict_proba()."
+            )
+
+        print(
+            "\nSelecting decision threshold "
+            "using out-of-fold predictions..."
+        )
+
+        threshold_result = find_cv_threshold(
+            pipeline=best_pipeline,
+            X_train=X_train,
+            y_train=y_train,
+            metric=threshold_metric,
+        )
+
+        best_threshold = threshold_result[
+            "threshold"
+        ]
+
+        print(
+            f"Threshold metric: {threshold_metric}"
+        )
+
+        print(
+            f"Selected threshold: "
+            f"{best_threshold:.4f}"
+        )
+
+        print(
+            f"CV precision: "
+            f"{threshold_result['precision']:.4f}"
+        )
+
+        print(
+            f"CV recall: "
+            f"{threshold_result['recall']:.4f}"
+        )
+
+        print(
+            f"CV F1: "
+            f"{threshold_result['f1']:.4f}"
+        )
+
+    # --------------------------------------------------
+    # FINAL MODEL TRAINING
+    # --------------------------------------------------
 
     best_pipeline = train_model(
         best_pipeline,
@@ -254,16 +331,26 @@ def run_training(
     # FINAL TEST EVALUATION
     # --------------------------------------------------
 
-    y_pred = best_pipeline.predict(
-        X_test
-    )
+    y_probability = None
 
-    if hasattr(best_pipeline, "predict_proba"):
+    if hasattr(
+        best_pipeline,
+        "predict_proba",
+    ):
+
         y_probability = best_pipeline.predict_proba(
             X_test
         )[:, 1]
+
+        y_pred = (
+            y_probability >= best_threshold
+        ).astype(int)
+
     else:
-        y_probability = None
+
+        y_pred = best_pipeline.predict(
+            X_test
+        )
 
     metrics = calculate_classification_metrics(
         y_test,
@@ -272,7 +359,7 @@ def run_training(
     )
 
     # --------------------------------------------------
-    # SAVE MODEL
+    # SAVE MODEL ARTIFACT
     # --------------------------------------------------
 
     dataset_name = config["dataset_name"]
@@ -289,9 +376,10 @@ def run_training(
         / f"{dataset_name}_{best_model_name}.joblib"
     )
 
-    joblib.dump(
-        best_pipeline,
-        model_path,
+    save_model_artifact(
+        model=best_pipeline,
+        model_path=model_path,
+        threshold=best_threshold,
     )
 
     # --------------------------------------------------
@@ -304,5 +392,6 @@ def run_training(
         "comparison": comparison_results,
         "metrics": metrics,
         "best_params": best_params,
+        "threshold": best_threshold,
         "model_path": str(model_path),
     }
