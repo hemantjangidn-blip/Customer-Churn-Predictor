@@ -10,13 +10,14 @@ preprocessing:
     - Count
     - Country
     - State
-    - City
     - Zip Code
     - Lat Long
-    - Churn Label
     - Churn Score
-    - CLTV
     - Churn Reason
+    - Churn Label
+    - City
+    - Latitude
+    - Longitude
 
   categorical_columns:
     - Gender
@@ -40,6 +41,7 @@ preprocessing:
     - Tenure Months
     - Monthly Charges
     - Total Charges
+    - CLTV
 
 model:
   selection_metric: pr_auc
@@ -52,6 +54,10 @@ model:
   tuning:
     enabled: true
     n_trials: 30
+
+  production_model: gradient_boosting
+
+  artifact_path: models/ibm_telco_gradient_boosting.joblib
 
 threshold:
   enabled: true

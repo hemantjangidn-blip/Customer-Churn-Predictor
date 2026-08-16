@@ -1,15 +1,25 @@
 from __future__ import annotations
 
+import sys
+
 import pandas as pd
 
 from src.pipelines.predict_pipeline import predict
 
 
-CONFIG_PATH = "configs/churn_modelling.yaml"
-
-
 def main() -> None:
 
+    if len(sys.argv) != 2:
+        raise SystemExit(
+            "Usage: python predict.py "
+            "<config_path>"
+        )
+
+    config_path = sys.argv[1]
+
+    # Temporary test customer.
+    # We will replace this with a proper input
+    # interface later.
     customer = pd.DataFrame(
         {
             "CreditScore": [650],
@@ -26,7 +36,7 @@ def main() -> None:
     )
 
     result = predict(
-        config_path=CONFIG_PATH,
+        config_path=config_path,
         customer=customer,
     )
 
@@ -34,17 +44,14 @@ def main() -> None:
     print(
         f"Dataset: {result['dataset']}"
     )
-
     print(
         f"Churn probability: "
         f"{result['churn_probability']:.4f}"
     )
-
     print(
         f"Decision threshold: "
         f"{result['threshold']:.4f}"
     )
-
     print(
         f"Prediction: "
         f"{'CHURN' if result['churn'] else 'NO CHURN'}"
