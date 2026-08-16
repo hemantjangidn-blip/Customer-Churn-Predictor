@@ -1,71 +1,1046 @@
-customer-churn-predictor/
+Customer Churn Predictor — Complete Project Structure & Architecture
+
+Purpose: This document is the architectural map of the Customer Churn Predictor.
+It explains what every major part of the repository does, how the components connect, and how data moves from raw datasets to production predictions.
+
+1. System at a Glance
+
+                         CUSTOMER CHURN PREDICTOR
+                                  │
+          ┌───────────────────────┴───────────────────────┐
+          │                                               │
+          ▼                                               ▼
+   OFFLINE / TRAINING                              ONLINE / INFERENCE
+          │                                               │
+          ▼                                               ▼
+     Raw Datasets                                  Customer Input
+          │                                               │
+          ▼                                               ▼
+   Cleaning & Validation                              Streamlit
+          │                                               │
+          ▼                                               │ HTTP
+   Preprocessing                                         ▼
+          │                                             FastAPI
+          ▼                                               │
+   Model Comparison                                       ▼
+          │                                        InferenceService
+          ▼                                               │
+   Optuna Tuning                                          ▼
+          │                                      Prediction Pipeline
+          ▼                                               │
+   Final Training                                         ▼
+          │                                        Model Artifact
+          ▼                                               │
+ Threshold Optimization                                    ▼
+          │                                      Probability + Threshold
+          ▼                                               │
+   .joblib Artifacts                                       ▼
+          │                                         Churn / No Churn
+          └───────────────────────────────────────► Monitoring
+                                                        │
+                                                        ▼
+                                               Prediction Logs
+                                                        │
+                                                        ▼
+                                               Monitoring Dashboard
+
+2. Repository Structure
+
+Customer-Churn-Predictor/
 │
-├── .github/
-│   └── workflows/
-│       └── ci.yaml
+├── configs/
+│   ├── churn_modelling.yaml
+│   └── ibm_telco.yaml
 │
 ├── data/
 │   ├── raw/
-│   │   └── telco_churn.csv
-│   │
-│   ├── interim/
+│   │   ├── Churn_Modelling.csv
+│   │   └── Telco_customer_churn.xlsx
 │   │
 │   └── processed/
 │
-├── notebooks/
-│   ├── 01_eda.ipynb
-│   ├── 02_baseline_experiments.ipynb
-│   └── 03_model_experiments.ipynb
+├── models/
+│   ├── churn_modelling_gradient_boosting.joblib
+│   └── ibm_telco_gradient_boosting.joblib
 │
-├── reports/
-│   └── figures/
-│       ├── correlation_heatmap.png
-│       ├── churn_analysis.png
-│       ├── roc_curve.png
-│       ├── pr_curve.png
-│       └── shap_summary.png
+├── notebooks/
+│   └── # experimentation / dataset analysis / development notebooks
 │
 ├── src/
-│   ├── __init__.py
 │   │
-│   ├── logger/
-│   │   └── ...
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── app.py
+│   │   └── schemas.py
 │   │
-│   ├── data_ingestion.py
-│   ├── data_preprocessing.py
-│   ├── feature_engineering.py
-│   ├── model_building.py
-│   ├── model_evaluation.py
-│   └── register_model.py
-│
-├── flask_app/
-│   ├── app.py
-│   ├── routes/
+│   ├── features/
+│   │   └── # feature engineering / preprocessing components
+│   │
+│   ├── interfaces/
+│   │   ├── __init__.py
+│   │   └── inference.py
+│   │
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── artifact.py
 │   │   ├── predict.py
-│   │   └── predict_batch.py
-│   ├── templates/
-│   └── requirements.txt
+│   │   └── train.py
+│   │
+│   ├── monitoring/
+│   │   ├── __init__.py
+│   │   ├── logger.py
+│   │   ├── dashboard.py
+│   │   └── drift.py
+│   │
+│   ├── pipelines/
+│   │   ├── __init__.py
+│   │   ├── train_pipeline.py
+│   │   └── predict_pipeline.py
+│   │
+│   └── utils/
+│       └── # shared configuration / utility components
 │
 ├── tests/
-│   ├── test_data_ingestion.py
+│   ├── test_artifact.py
+│   ├── test_cleaning.py
+│   ├── test_compare.py
+│   ├── test_config.py
+│   ├── test_inference.py
+│   ├── test_metrics.py
+│   ├── test_model_factory.py
+│   ├── test_predict.py
+│   ├── test_predict_pipeline.py
 │   ├── test_preprocessing.py
-│   ├── test_model_signature.py
-│   └── test_model_performance.py
+│   ├── test_threshold.py
+│   ├── test_train.py
+│   ├── test_tuning.py
+│   ├── test_validation.py
+│   └── test_api.py
 │
-├── scripts/
-│   └── ...
+├── ui/
+│   ├── app.py
+│   └── Dockerfile
 │
-├── models/
-│   └── ...
+├── logs/
+│   └── predictions.jsonl
 │
-├── configs/
-│   └── ...
-│
-├── dvc.yaml
-├── params.yaml
-├── requirements.txt
 ├── Dockerfile
+├── docker-compose.yaml
 ├── .dockerignore
 ├── .gitignore
-├── README.md
-└── local_s3/
+├── requirements.txt
+├── predict.py
+└── README.md
+
+3. Architectural Layers
+
+The repository is organized around distinct responsibilities.
+
+┌──────────────────────────────────────────────────────────┐
+│                    PRESENTATION LAYER                    │
+│                                                          │
+│                     ui/app.py                            │
+│                   Streamlit UI                           │
+└────────────────────────────┬─────────────────────────────┘
+                             │ HTTP
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│                       API LAYER                           │
+│                                                          │
+│                 src/api/app.py                           │
+│                src/api/schemas.py                        │
+│                     FastAPI                              │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│                    INTERFACE LAYER                       │
+│                                                          │
+│              src/interfaces/inference.py                 │
+│                 Unified InferenceService                 │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│                    PIPELINE LAYER                        │
+│                                                          │
+│        src/pipelines/predict_pipeline.py                │
+│        src/pipelines/train_pipeline.py                  │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+             ┌───────────────┴───────────────┐
+             ▼                               ▼
+┌──────────────────────────┐    ┌──────────────────────────┐
+│      MODEL LAYER         │    │     CONFIGURATION        │
+│                          │    │                          │
+│ src/models/              │    │ configs/*.yaml            │
+│ - train.py               │    │                          │
+│ - predict.py             │    │ Dataset-specific         │
+│ - artifact.py            │    │ behavior                  │
+└────────────┬─────────────┘    └────────────┬─────────────┘
+             │                               │
+             └───────────────┬───────────────┘
+                             ▼
+                    models/*.joblib
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│                    MONITORING LAYER                      │
+│                                                          │
+│ src/monitoring/logger.py                                │
+│ src/monitoring/dashboard.py                             │
+│ src/monitoring/drift.py                                 │
+│                                                          │
+│                 logs/predictions.jsonl                   │
+└──────────────────────────────────────────────────────────┘
+
+4. Dataset & Configuration Architecture
+
+The system is designed so that dataset-specific details live in configuration rather than duplicated Python implementations.
+
+                    Dataset Selection
+                           │
+             ┌─────────────┴─────────────┐
+             ▼                           ▼
+    churn_modelling.yaml          ibm_telco.yaml
+             │                           │
+             ├── dataset_name            ├── dataset_name
+             ├── data path               ├── data path
+             ├── target                 ├── target
+             ├── drop columns            ├── drop columns
+             ├── categorical columns     ├── categorical columns
+             ├── numerical columns       ├── numerical columns
+             ├── candidates              ├── candidates
+             ├── selection metric        ├── selection metric
+             ├── production model        ├── production model
+             ├── tuning                  ├── tuning
+             ├── artifact path            ├── artifact path
+             └── threshold               └── threshold
+
+This prevents the project from turning into:
+
+train_churn_modelling.py
+train_ibm_telco.py
+predict_churn_modelling.py
+predict_ibm_telco.py
+...
+
+Instead, one reusable pipeline reads the appropriate configuration.
+
+5. Training Architecture
+
+The training system is configuration-driven.
+
+                     YAML Configuration
+                            │
+                            ▼
+                    train_pipeline.py
+                            │
+                            ▼
+                       Load Data
+                            │
+                            ▼
+                   Clean / Validate
+                            │
+                            ▼
+                     Prepare Features
+                            │
+                            ▼
+                   Build Preprocessor
+                            │
+                            ▼
+                 ┌──────────┴──────────┐
+                 │                     │
+                 ▼                     ▼
+        Logistic Regression     Random Forest
+                 │                     │
+                 └──────────┬──────────┘
+                            │
+                            ▼
+                   Gradient Boosting
+                            │
+                            ▼
+                    Model Comparison
+                            │
+                            ▼
+                    Select by PR-AUC
+                            │
+                            ▼
+                     Optuna Tuning
+                       30 trials
+                            │
+                            ▼
+                    Final Model Train
+                            │
+                            ▼
+                CV Threshold Optimization
+                       metric = F1
+                            │
+                            ▼
+                 Save Model + Threshold
+                            │
+                            ▼
+                    models/*.joblib
+
+6. Production Training Components
+
+src/models/train.py
+
+Responsible for model-training operations.
+
+It belongs to the model layer and is used by the training pipeline rather than acting as a dataset-specific standalone training application.
+
+src/models/artifact.py
+
+Responsible for model artifact persistence.
+
+Conceptually:
+
+Trained Pipeline
+      +
+Optimized Threshold
+      ↓
+.joblib Artifact
+
+The artifact is loaded later by inference.
+
+src/models/predict.py
+
+Responsible for prediction from a loaded model artifact.
+
+It:
+
+Loads the artifact.
+
+Retrieves the trained model.
+
+Retrieves the optimized threshold.
+
+Computes predict_proba().
+
+Converts probability into the final binary decision.
+
+7. Inference Architecture
+
+The inference system is intentionally unified.
+
+                 Customer Input
+                       │
+                       ▼
+              InferenceService
+                       │
+                       ▼
+                Dataset Name
+                       │
+          ┌────────────┴────────────┐
+          ▼                         ▼
+   churn_modelling             ibm_telco
+          │                         │
+          ▼                         ▼
+    YAML config                YAML config
+          │                         │
+          ▼                         ▼
+  Prediction Pipeline        Prediction Pipeline
+          │                         │
+          ▼                         ▼
+      .joblib                    .joblib
+          │                         │
+          └────────────┬────────────┘
+                       ▼
+               Probability
+                       │
+                       ▼
+               Saved Threshold
+                       │
+                       ▼
+                Final Decision
+                       │
+             ┌─────────┴─────────┐
+             ▼                   ▼
+          NO CHURN             CHURN
+
+The important design decision is that the inference layer does not require separate dataset-specific prediction scripts.
+
+8. src/interfaces/inference.py
+
+This is the public application-level inference interface.
+
+The UI/API should interact with this layer rather than directly interacting with:
+
+joblib
+
+model artifacts
+
+preprocessing internals
+
+YAML parsing
+
+model-specific code
+
+Conceptually:
+
+predict_customer(
+    dataset,
+    customer_data,
+)
+
+returns:
+
+{
+    dataset,
+    prediction,
+    churn,
+    churn_probability,
+    threshold,
+    model_path
+}
+
+This creates a clean boundary between the application and the ML implementation.
+
+9. FastAPI Architecture
+
+FastAPI is the backend serving layer.
+
+                   HTTP Request
+                        │
+                        ▼
+              POST /predict
+                        │
+                        ▼
+                Pydantic Schema
+                        │
+                        ▼
+              src/api/app.py
+                        │
+                        ▼
+               InferenceService
+                        │
+                        ▼
+                  ML Pipeline
+                        │
+                        ▼
+                    Response
+
+Endpoints:
+
+GET  /health
+POST /predict
+
+FastAPI does not perform model training or contain model-specific preprocessing logic.
+
+10. Streamlit Architecture
+
+The Streamlit UI is the presentation layer.
+
+                    User
+                     │
+                     ▼
+              Streamlit UI
+                 ui/app.py
+                     │
+              Customer Form
+                     │
+                     ▼
+               JSON Payload
+                     │
+                   HTTP
+                     │
+                     ▼
+                 FastAPI
+                     │
+                     ▼
+                Prediction
+                     │
+                     ▼
+              JSON Response
+                     │
+                     ▼
+               Result Card
+
+The UI therefore remains independent of the model implementation.
+
+11. Docker Architecture
+
+The application uses separate containers for the backend and frontend.
+
+                    Docker Compose
+                          │
+             ┌────────────┴────────────┐
+             │                         │
+             ▼                         ▼
+      API Container              UI Container
+             │                         │
+             ▼                         ▼
+        FastAPI :8000             Streamlit :8501
+             │                         │
+             └────────────┬────────────┘
+                          │
+                     Docker Network
+
+API container contains
+
+src/
+configs/
+models/
+requirements.txt
+
+UI container contains
+
+ui/
+requirements.txt
+
+The UI communicates with the API using the Compose service name:
+
+http://api:8000
+
+while local development can use:
+
+http://127.0.0.1:8000
+
+12. Monitoring Architecture
+
+Prediction monitoring is separated from the prediction logic.
+
+                    Prediction Request
+                           │
+                           ▼
+                       FastAPI
+                           │
+                           ▼
+                    InferenceService
+                           │
+                           ▼
+                       Prediction
+                           │
+              ┌────────────┴────────────┐
+              │                         │
+              ▼                         ▼
+        API Response              Monitoring Logger
+                                      │
+                                      ▼
+                              predictions.jsonl
+                                      │
+                                      ▼
+                              Monitoring Dashboard
+
+Logged information includes:
+
+timestamp
+dataset
+prediction
+churn
+churn_probability
+threshold
+model_path
+latency_ms
+
+13. Monitoring Scope
+
+Current monitoring focuses on observable production behavior.
+
+Currently observable
+
+Request volume
+Prediction count
+Predicted churn rate
+Churn probability
+Decision threshold
+Inference latency
+Dataset activity
+Model artifact used
+
+Not yet directly observable
+
+True production accuracy
+Production precision
+Production recall
+Production F1
+Feature-level drift
+Delayed business outcomes
+
+Those require actual post-prediction customer outcomes and/or production feature logging.
+
+14. Testing Architecture
+
+Tests are organized around the application's components.
+
+tests/
+│
+├── Configuration
+│   └── test_config.py
+│
+├── Data
+│   ├── test_cleaning.py
+│   ├── test_validation.py
+│   └── test_preprocessing.py
+│
+├── Models
+│   ├── test_model_factory.py
+│   ├── test_compare.py
+│   ├── test_train.py
+│   ├── test_tuning.py
+│   └── test_threshold.py
+│
+├── Artifacts
+│   └── test_artifact.py
+│
+├── Prediction
+│   ├── test_predict.py
+│   ├── test_predict_pipeline.py
+│   └── test_inference.py
+│
+└── API
+    └── test_api.py
+
+The test suite provides regression protection as the project moves from experimentation to deployment.
+
+15. End-to-End Training Flow
+
+                  RAW DATA
+                     │
+                     ▼
+              Data Loading
+                     │
+                     ▼
+             Data Cleaning
+                     │
+                     ▼
+              Validation
+                     │
+                     ▼
+            Feature Selection
+                     │
+                     ▼
+             Preprocessing
+                     │
+                     ▼
+             Model Candidates
+                     │
+          ┌──────────┼──────────┐
+          ▼          ▼          ▼
+       Logistic    Random    Gradient
+      Regression   Forest    Boosting
+          │          │          │
+          └──────────┼──────────┘
+                     ▼
+              Model Comparison
+                     │
+                     ▼
+                PR-AUC
+                     │
+                     ▼
+              Selected Model
+                     │
+                     ▼
+              Optuna Tuning
+                     │
+                     ▼
+              Final Training
+                     │
+                     ▼
+          CV Threshold Optimization
+                     │
+                     ▼
+             Model + Threshold
+                     │
+                     ▼
+              .joblib Artifact
+
+16. End-to-End Inference Flow
+
+                  CUSTOMER
+                    INPUT
+                      │
+                      ▼
+                 Streamlit
+                      │
+                      ▼
+                POST /predict
+                      │
+                      ▼
+                  FastAPI
+                      │
+                      ▼
+             InferenceService
+                      │
+                      ▼
+              Dataset Config
+                      │
+                      ▼
+             Prediction Pipeline
+                      │
+                      ▼
+              Model Artifact
+                      │
+                      ▼
+              Churn Probability
+                      │
+                      ▼
+             Optimized Threshold
+                      │
+                      ▼
+              Churn Decision
+                      │
+              ┌───────┴───────┐
+              ▼               ▼
+           CHURN           NO CHURN
+              │               │
+              └───────┬───────┘
+                      ▼
+                API Response
+                      │
+                      ▼
+                 Streamlit
+                      │
+                      ▼
+                 User Result
+                      │
+                      ▼
+               Prediction Log
+
+17. Complete System Architecture
+
+                                      ┌─────────────────────┐
+                                      │       USER          │
+                                      └──────────┬──────────┘
+                                                 │
+                                                 ▼
+                                      ┌─────────────────────┐
+                                      │    STREAMLIT UI      │
+                                      │      :8501           │
+                                      └──────────┬──────────┘
+                                                 │
+                                                 │ HTTP
+                                                 ▼
+                                      ┌─────────────────────┐
+                                      │      FASTAPI         │
+                                      │       :8000          │
+                                      │                      │
+                                      │ /health              │
+                                      │ /predict             │
+                                      └──────────┬──────────┘
+                                                 │
+                                                 ▼
+                                      ┌─────────────────────┐
+                                      │  INFERENCE SERVICE   │
+                                      │                     │
+                                      │ Dataset Routing     │
+                                      │ Input Validation    │
+                                      └──────────┬──────────┘
+                                                 │
+                                                 ▼
+                                      ┌─────────────────────┐
+                                      │ PREDICTION PIPELINE │
+                                      │                     │
+                                      │ YAML Configuration  │
+                                      │ Feature Ordering    │
+                                      │ Artifact Loading    │
+                                      └──────────┬──────────┘
+                                                 │
+                              ┌──────────────────┴──────────────────┐
+                              │                                     │
+                              ▼                                     ▼
+                   ┌─────────────────────┐               ┌─────────────────────┐
+                   │   CHURN MODELLING   │               │      IBM TELCO      │
+                   │      ARTIFACT       │               │      ARTIFACT       │
+                   │                     │               │                     │
+                   │ Gradient Boosting   │               │ Gradient Boosting   │
+                   │ Threshold ≈ 0.32    │               │ Threshold ≈ 0.35    │
+                   └──────────┬──────────┘               └──────────┬──────────┘
+                              │                                     │
+                              └──────────────────┬──────────────────┘
+                                                 ▼
+                                      ┌─────────────────────┐
+                                      │     PREDICTION      │
+                                      │                     │
+                                      │ Probability         │
+                                      │ Threshold           │
+                                      │ Churn / No Churn    │
+                                      └──────────┬──────────┘
+                                                 │
+                         ┌───────────────────────┴──────────────────────┐
+                         │                                              │
+                         ▼                                              ▼
+              ┌─────────────────────┐                       ┌─────────────────────┐
+              │     USER RESULT      │                       │     MONITORING      │
+              │                     │                       │                     │
+              │ Probability         │                       │ Prediction Log      │
+              │ Decision            │                       │ Latency             │
+              │ Threshold           │                       │ Dataset             │
+              └─────────────────────┘                       └──────────┬──────────┘
+                                                                        │
+                                                                        ▼
+                                                           ┌─────────────────────┐
+                                                           │ MONITORING DASHBOARD │
+                                                           │                     │
+                                                           │ Volume              │
+                                                           │ Churn Rate          │
+                                                           │ Probability         │
+                                                           │ Latency             │
+                                                           │ Dataset Activity    │
+                                                           └─────────────────────┘
+
+18. Offline vs Online Responsibilities
+
+Component
+
+Offline Training
+
+Online Inference
+
+Raw datasets
+
+✓
+
+
+
+Cleaning
+
+✓
+
+
+
+Validation
+
+✓
+
+✓
+
+Preprocessing definition
+
+✓
+
+✓
+
+Model comparison
+
+✓
+
+
+
+Optuna tuning
+
+✓
+
+
+
+Threshold optimization
+
+✓
+
+
+
+Model artifact creation
+
+✓
+
+
+
+Model artifact loading
+
+
+
+✓
+
+Customer input validation
+
+
+
+✓
+
+Prediction
+
+
+
+✓
+
+FastAPI
+
+
+
+✓
+
+Streamlit
+
+
+
+✓
+
+Prediction logging
+
+
+
+✓
+
+Monitoring dashboard
+
+
+
+✓
+
+19. Design Decisions
+
+One training pipeline
+
+Dataset-specific behavior is controlled through YAML configuration.
+
+One inference interface
+
+Both datasets use the same application-level inference interface.
+
+No unnecessary dataset-specific prediction scripts
+
+There is no need for separate files such as:
+
+predict_ibm_telco.py
+predict_churn_modelling.py
+
+The dataset name determines the configuration and artifact.
+
+Threshold stored with the model
+
+The optimized threshold travels with the model artifact so inference uses the same decision rule selected during training.
+
+API separated from UI
+
+FastAPI is responsible for serving predictions.
+
+Streamlit is responsible for presentation.
+
+Training separated from inference
+
+Training code does not execute when the API starts.
+
+The API loads already-trained artifacts.
+
+Docker separates runtime services
+
+The API and UI are independently containerized and connected through Docker Compose.
+
+20. Current Production Artifacts
+
+models/
+│
+├── churn_modelling_gradient_boosting.joblib
+│   ├── preprocessing pipeline
+│   ├── Gradient Boosting model
+│   └── optimized threshold
+│
+└── ibm_telco_gradient_boosting.joblib
+    ├── preprocessing pipeline
+    ├── Gradient Boosting model
+    └── optimized threshold
+
+Production schemas:
+
+Churn Modelling
+    2 categorical
+    8 numerical
+    ─────────────
+    10 features
+
+IBM Telco
+    16 categorical
+    4 numerical
+    ─────────────
+    20 features
+
+21. Final Operational Flow
+
+The intended user journey is:
+
+1. Start the system
+       │
+       ▼
+docker compose up
+       │
+       ▼
+2. Open Streamlit
+       │
+       ▼
+3. Select dataset
+       │
+       ▼
+4. Enter customer information
+       │
+       ▼
+5. Click Predict
+       │
+       ▼
+6. FastAPI receives request
+       │
+       ▼
+7. InferenceService selects configuration
+       │
+       ▼
+8. Correct artifact is loaded
+       │
+       ▼
+9. Probability is generated
+       │
+       ▼
+10. Optimized threshold is applied
+       │
+       ▼
+11. Churn decision returned
+       │
+       ▼
+12. Result displayed to user
+       │
+       ▼
+13. Prediction logged
+       │
+       ▼
+14. Monitoring dashboard updated
+
+22. Project Maturity
+
+                    PROJECT EVOLUTION
+
+Experimentation
+      │
+      ▼
+Dataset Integration
+      │
+      ▼
+Reusable ML Pipeline
+      │
+      ▼
+Model Selection
+      │
+      ▼
+Hyperparameter Tuning
+      │
+      ▼
+Threshold Optimization
+      │
+      ▼
+Production Artifacts
+      │
+      ▼
+Unified Inference
+      │
+      ▼
+FastAPI
+      │
+      ▼
+Streamlit
+      │
+      ▼
+Docker
+      │
+      ▼
+Docker Compose
+      │
+      ▼
+Monitoring
+      │
+      ▼
+Final Validation
+      │
+      ▼
+Production-Oriented ML System
+
+23. One-Line Architecture Summary
+
+A configuration-driven, multi-dataset customer churn prediction system that transforms trained Gradient Boosting pipelines into a unified inference service, exposes them through FastAPI, provides a Streamlit interface, runs through Docker Compose, and records prediction-level monitoring data.
