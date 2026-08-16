@@ -1,275 +1,345 @@
-Customer Churn Predictor
+# 🚀 Customer Churn Predictor
 
-A production-oriented machine learning system for predicting customer churn across multiple datasets, with configuration-driven training, model comparison, hyperparameter tuning, threshold optimization, unified inference, FastAPI, Streamlit, Docker, and prediction monitoring.
+> **An end-to-end, production-oriented machine learning system for predicting customer churn across multiple datasets.**
 
-1. Project Overview
+The project goes beyond model training: it integrates data validation, reusable preprocessing, model comparison, Optuna tuning, decision-threshold optimization, unified inference, REST API serving, a customer-facing UI, Docker deployment, and prediction monitoring.
 
-Customer churn prediction identifies customers who are likely to stop using a company's service. This project goes beyond training a single classification model by building a complete ML workflow that can move from raw datasets to a deployable prediction service.
+---
 
-The system currently supports:
+## 📌 Project Overview
 
-Churn Modelling dataset
+Customer churn prediction identifies customers who are likely to leave a service.
 
-IBM Telco Customer Churn dataset
+This project implements a complete ML workflow:
 
-Configuration-driven training
-
-Multiple model comparison
-
-Optuna hyperparameter tuning
-
-Cross-validation-based threshold optimization
-
-Saved production model artifacts
-
-Unified inference for both datasets
-
-FastAPI prediction API
-
-Streamlit user interface
-
-Docker and Docker Compose deployment
-
-Prediction logging and monitoring
-
-2. Main Objectives
-
-The project is designed to demonstrate an end-to-end machine learning workflow:
-
-Prepare and validate multiple customer churn datasets.
-
-Build reusable preprocessing and modelling components.
-
-Compare candidate classification models.
-
-Tune the selected models with Optuna.
-
-Optimize the classification threshold instead of relying blindly on 0.50.
-
-Save reproducible model artifacts.
-
-Expose the models through a unified inference interface.
-
-Serve predictions through FastAPI.
-
-Provide a customer-facing Streamlit interface.
-
-Containerize the system with Docker.
-
-Record production prediction information for monitoring.
-
-3. Datasets
-
-Churn Modelling
-
-The Churn Modelling dataset uses:
-
-Target: Exited
-
-Categorical features:
-
-Geography
-
-Gender
-
-Numerical features:
-
-CreditScore
-
-Age
-
-Tenure
-
-Balance
-
-NumOfProducts
-
-HasCrCard
-
-IsActiveMember
-
-EstimatedSalary
-
-The identifier/non-predictive columns removed during preprocessing include:
-
-RowNumber
-
-CustomerId
-
-Surname
-
-IBM Telco
-
-The IBM Telco dataset uses:
-
-Target: Churn Value
-
-20 production features
-
-16 categorical features
-
-4 numerical features
-
-Numerical features:
-
-Tenure Months
-
-Monthly Charges
-
-Total Charges
-
-CLTV
-
-The configuration removes identifier, geographic, and target-related columns that are not used for production prediction.
-
-4. Machine Learning Workflow
-
-The production workflow is:
-
-Raw Data
-   ↓
-Cleaning
-   ↓
-Validation
-   ↓
+```text
+Raw Dataset
+     ↓
+Cleaning & Validation
+     ↓
 Preprocessing
-   ↓
-Train/Test Split
-   ↓
+     ↓
 Model Comparison
-   ↓
+     ↓
 Optuna Hyperparameter Tuning
-   ↓
+     ↓
 Final Model Training
-   ↓
+     ↓
 CV-Based Threshold Optimization
-   ↓
-Model Artifact
-   ↓
+     ↓
+Production Model Artifact
+     ↓
 Unified Inference
+     ↓
+FastAPI
+     ↓
+Streamlit UI
+     ↓
+Docker Compose
+     ↓
+Prediction Monitoring
+```
 
-The model-selection metric is PR-AUC.
+### ✨ Key Features
 
-Candidate models currently include:
+| | Capability |
+|---|---|
+| 🗂️ | Multi-dataset churn prediction |
+| ⚙️ | Configuration-driven ML pipeline |
+| 🧹 | Data cleaning and validation |
+| 🔍 | Model comparison using PR-AUC |
+| 🎯 | Optuna hyperparameter optimization |
+| 📐 | Cross-validation-based threshold optimization |
+| 🧠 | Gradient Boosting production models |
+| 🔌 | Unified inference interface |
+| 🌐 | FastAPI REST API |
+| 🖥️ | Streamlit customer interface |
+| 🐳 | Docker + Docker Compose |
+| 📈 | Prediction-level monitoring |
+| 🧪 | Automated test suite |
 
-Logistic Regression
+---
 
-Random Forest
+# 🏗️ System Architecture
 
-Gradient Boosting
+```text
+                         ┌─────────────────┐
+                         │      USER       │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │   Streamlit UI  │
+                         │     :8501       │
+                         └────────┬────────┘
+                                  │ HTTP
+                                  ▼
+                         ┌─────────────────┐
+                         │     FastAPI     │
+                         │     :8000       │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │ InferenceService│
+                         └────────┬────────┘
+                                  │
+                     ┌────────────┴────────────┐
+                     │                         │
+                     ▼                         ▼
+              ┌───────────────┐        ┌───────────────┐
+              │ Churn Modelling│        │   IBM Telco   │
+              │    Artifact    │        │    Artifact   │
+              └───────┬───────┘        └───────┬───────┘
+                      │                         │
+                      └────────────┬────────────┘
+                                   ▼
+                         ┌─────────────────┐
+                         │    Prediction   │
+                         │ Probability     │
+                         │ Threshold       │
+                         │ Churn Decision  │
+                         └────────┬────────┘
+                                  │
+                    ┌─────────────┴─────────────┐
+                    ▼                           ▼
+             User Response               Monitoring Log
+                                                │
+                                                ▼
+                                      ┌─────────────────┐
+                                      │    Dashboard    │
+                                      └─────────────────┘
+```
 
-Gradient Boosting was selected as the production model for both supported datasets.
+---
 
-5. Threshold Optimization
+# 🧠 Machine Learning Pipeline
 
-The system does not assume that a probability threshold of 0.50 is always optimal.
+The training system is configuration-driven. Dataset-specific behavior is defined in YAML files instead of duplicated training scripts.
 
-A threshold is selected using cross-validation and the configured optimization metric.
+```text
+                  Dataset Configuration
+                           │
+                           ▼
+                    Load Dataset
+                           │
+                           ▼
+                  Clean & Validate
+                           │
+                           ▼
+                    Preprocessing
+                           │
+                           ▼
+                Candidate Model Training
+                           │
+          ┌────────────────┼────────────────┐
+          ▼                ▼                ▼
+      Logistic         Random Forest    Gradient
+      Regression                       Boosting
+          │                │                │
+          └────────────────┼────────────────┘
+                           ▼
+                   Model Comparison
+                           │
+                        PR-AUC
+                           │
+                           ▼
+                  Production Model
+                           │
+                           ▼
+                    Optuna Tuning
+                    30 configured trials
+                           │
+                           ▼
+                  Final Model Training
+                           │
+                           ▼
+              CV Threshold Optimization
+                         F1
+                           │
+                           ▼
+                 Model + Threshold
+                           │
+                           ▼
+                    .joblib Artifact
+```
 
-Current production thresholds are approximately:
+---
 
-Dataset
+# 📊 Supported Datasets
 
-Production Model
+## 1. Churn Modelling
 
-Threshold
+**Target:** `Exited`
 
-Churn Modelling
+### Production features
 
-Gradient Boosting
+| Type | Features |
+|---|---|
+| Categorical | `Geography`, `Gender` |
+| Numerical | `CreditScore`, `Age`, `Tenure`, `Balance`, `NumOfProducts`, `HasCrCard`, `IsActiveMember`, `EstimatedSalary` |
 
-0.32
+**Total:** 10 features
 
-IBM Telco
+Removed identifier columns:
 
-Gradient Boosting
+```text
+RowNumber
+CustomerId
+Surname
+```
 
-0.35
+---
 
-The threshold is stored together with the trained model artifact and automatically used during inference.
+## 2. IBM Telco
 
-6. Hyperparameter Tuning
+**Target:** `Churn Value`
 
-Optuna is used for hyperparameter optimization.
+### Production schema
+
+| Type | Count |
+|---|---:|
+| Categorical | 16 |
+| Numerical | 4 |
+| **Total** | **20** |
+
+Numerical features:
+
+```text
+Tenure Months
+Monthly Charges
+Total Charges
+CLTV
+```
+
+The configuration removes identifier, geographic, and target-related columns that are not part of production inference.
+
+---
+
+# 🎯 Production Models
+
+Gradient Boosting is the selected production model for both supported datasets.
+
+| Dataset | Features | Production Model | Threshold |
+|---|---:|---|---:|
+| Churn Modelling | 10 | Gradient Boosting | ~0.32 |
+| IBM Telco | 20 | Gradient Boosting | ~0.35 |
+
+## Why threshold optimization?
+
+The system does **not** blindly classify customers using a probability threshold of `0.50`.
+
+Instead:
+
+```text
+Cross-Validation
+       ↓
+Threshold Search
+       ↓
+F1 Optimization
+       ↓
+Selected Threshold
+       ↓
+Saved with Model Artifact
+       ↓
+Used during Inference
+```
+
+This is important for churn prediction because the cost of missing a potential churner can differ from the cost of incorrectly flagging a customer.
+
+---
+
+# 🔬 Hyperparameter Optimization
+
+Optuna is used to tune the production model.
 
 Current configuration:
 
+```yaml
 tuning:
   enabled: true
   n_trials: 30
+```
 
-This allows the training pipeline to search for better model configurations rather than relying only on manually selected defaults.
+Model selection uses:
 
-7. Model Artifacts
+```yaml
+selection_metric: pr_auc
+```
 
-Production artifacts are stored under:
+Threshold optimization uses:
 
+```yaml
+metric: f1
+```
+
+---
+
+# 📦 Model Artifacts
+
+Production artifacts are stored in:
+
+```text
 models/
 ├── churn_modelling_gradient_boosting.joblib
 └── ibm_telco_gradient_boosting.joblib
+```
 
-Each production artifact contains the trained model and its optimized decision threshold.
-
-The model itself is a complete preprocessing/model pipeline, allowing the inference layer to pass customer data through the same transformations used during training.
-
-8. Configuration-Driven Design
-
-Dataset-specific behavior is controlled through YAML configuration files:
-
-configs/
-├── churn_modelling.yaml
-└── ibm_telco.yaml
-
-The configuration defines:
-
-Dataset name
-
-Data path
-
-Target column
-
-Columns to drop
-
-Categorical features
-
-Numerical features
-
-Candidate models
-
-Selection metric
-
-Production model
-
-Tuning settings
-
-Artifact path
-
-Threshold settings
-
-This avoids creating separate training and prediction implementations for every dataset.
-
-9. Unified Inference
-
-A single inference interface supports both datasets.
+Each artifact contains the trained model pipeline and its optimized decision threshold.
 
 Conceptually:
 
-Customer Input
+```text
+Preprocessing
+      +
+Gradient Boosting Model
+      +
+Optimized Threshold
       ↓
-InferenceService
-      ↓
-Dataset Configuration
-      ↓
-Prediction Pipeline
-      ↓
-Correct Model Artifact
-      ↓
-Probability + Threshold
-      ↓
-Churn / No Churn
+Production .joblib
+```
+
+This allows inference to reproduce the preprocessing and decision logic established during training.
+
+---
+
+# 🔌 Unified Inference
+
+A single inference interface supports both datasets.
+
+```text
+                 Customer Input
+                       │
+                       ▼
+                InferenceService
+                       │
+                       ▼
+                 Dataset Name
+                       │
+             ┌─────────┴─────────┐
+             ▼                   ▼
+      churn_modelling        ibm_telco
+             │                   │
+             ▼                   ▼
+        YAML Config          YAML Config
+             │                   │
+             ▼                   ▼
+        .joblib Artifact     .joblib Artifact
+             │                   │
+             └─────────┬─────────┘
+                       ▼
+                Churn Probability
+                       │
+                       ▼
+              Optimized Threshold
+                       │
+                       ▼
+                Churn / No Churn
+```
 
 Example:
 
+```python
 from src.interfaces.inference import predict_customer
 
 result = predict_customer(
@@ -287,24 +357,43 @@ result = predict_customer(
         "EstimatedSalary": 80000.0,
     },
 )
+```
 
-The returned result contains the dataset, prediction, churn decision, probability, threshold, and model artifact path.
+Example result:
 
-10. FastAPI
+```python
+{
+    "dataset": "churn_modelling",
+    "prediction": 0,
+    "churn": False,
+    "churn_probability": 0.0542,
+    "threshold": 0.32,
+    "model_path": "models/churn_modelling_gradient_boosting.joblib"
+}
+```
 
-The backend exposes the inference layer through FastAPI.
+---
 
-Main endpoints:
+# 🌐 FastAPI
 
+FastAPI exposes the unified inference layer as a REST API.
+
+### Endpoints
+
+```text
 GET  /health
 POST /predict
+```
 
-Swagger documentation is automatically available at:
+Interactive API documentation:
 
+```text
 http://localhost:8000/docs
+```
 
-Example prediction request:
+### Example request
 
+```json
 {
   "dataset": "churn_modelling",
   "customer": {
@@ -320,9 +409,11 @@ Example prediction request:
     "EstimatedSalary": 80000.0
   }
 }
+```
 
-Example response structure:
+### Example response
 
+```json
 {
   "dataset": "churn_modelling",
   "prediction": 0,
@@ -331,176 +422,202 @@ Example response structure:
   "threshold": 0.32,
   "model_path": "models/churn_modelling_gradient_boosting.joblib"
 }
+```
 
-11. Streamlit UI
+FastAPI is responsible for HTTP handling and request/response validation. The actual ML logic remains in the inference and pipeline layers.
 
-The Streamlit application provides a graphical interface for both datasets.
+---
 
-The UI:
+# 🖥️ Streamlit UI
 
-Allows dataset selection.
+The Streamlit frontend provides a customer-facing interface.
 
-Displays the appropriate customer form.
+```text
+User
+ │
+ ▼
+Dataset Selection
+ │
+ ▼
+Dataset-Specific Customer Form
+ │
+ ▼
+Predict Churn
+ │
+ ▼
+HTTP Request
+ │
+ ▼
+FastAPI
+ │
+ ▼
+Prediction
+ │
+ ▼
+Probability + Threshold + Decision
+ │
+ ▼
+Result Display
+```
 
-Sends the input to FastAPI.
+The UI supports both:
 
-Displays churn probability.
+- Churn Modelling
+- IBM Telco
 
-Displays the optimized decision threshold.
+The frontend does not load the models directly. It communicates with FastAPI.
 
-Displays the final churn decision.
+Run locally:
 
-Handles API errors.
+```bash
+streamlit run ui/app.py
+```
 
-The frontend is intentionally separated from the ML code and communicates with the backend through HTTP.
+Default address:
 
-12. Docker
-
-The FastAPI backend is containerized using the root Dockerfile.
-
-The Streamlit frontend has its own Dockerfile:
-
-ui/
-├── app.py
-└── Dockerfile
-
-The backend container contains:
-
-src/
-configs/
-models/
-
-so it can perform inference without requiring the raw training datasets.
-
-13. Docker Compose
-
-Docker Compose runs the complete application as two services:
-
-                 Browser
-                    ↓
-              Streamlit :8501
-                    ↓
-              FastAPI :8000
-                    ↓
-             InferenceService
-                    ↓
-               ML Models
-
-Start the complete application with:
-
-docker compose up --build
-
-Streamlit:
-
+```text
 http://localhost:8501
+```
 
-FastAPI:
+---
 
-http://localhost:8000
+# 🐳 Docker Deployment
 
-FastAPI documentation:
+The application is containerized into separate backend and frontend services.
 
-http://localhost:8000/docs
+```text
+                 Docker Compose
+                       │
+             ┌─────────┴─────────┐
+             │                   │
+             ▼                   ▼
+       API Container        UI Container
+             │                   │
+             ▼                   ▼
+        FastAPI :8000       Streamlit :8501
+             │                   │
+             └─────────┬─────────┘
+                       │
+                  Docker Network
+```
 
-Stop the application with:
+### Build and run
 
+```bash
+docker compose up --build
+```
+
+### Stop
+
+```bash
 docker compose down
+```
 
-14. Monitoring
+Services:
 
-Successful predictions are logged for operational monitoring.
+| Service | Address |
+|---|---|
+| FastAPI | `http://localhost:8000` |
+| Swagger | `http://localhost:8000/docs` |
+| Streamlit | `http://localhost:8501` |
 
-The prediction log contains information such as:
+---
 
-Timestamp
+# 📈 Monitoring
 
-Dataset
+The system records successful predictions for operational monitoring.
 
+```text
 Prediction
+    │
+    ▼
+Monitoring Logger
+    │
+    ▼
+logs/predictions.jsonl
+    │
+    ▼
+Monitoring Dashboard
+```
 
-Churn decision
+Logged information includes:
 
-Churn probability
+```text
+timestamp
+dataset
+prediction
+churn
+churn_probability
+threshold
+model_path
+latency_ms
+```
 
-Decision threshold
+### Current monitoring capabilities
 
-Model artifact
+- 📊 Total prediction count
+- 📈 Predicted churn rate
+- 🎯 Average churn probability
+- ⚡ Average inference latency
+- 🗂️ Dataset-wise activity
+- 🧾 Recent prediction history
+- 📉 Prediction probability distribution
 
-Inference latency
+### Important limitation
 
-The log is stored as:
+This is currently **prediction/operational monitoring**, not full production model-performance monitoring.
 
-logs/
-└── predictions.jsonl
+Actual production accuracy, precision, recall, and F1 require ground-truth outcomes after predictions are made.
 
-The monitoring dashboard can be used to inspect:
+Feature-level drift monitoring also requires retaining suitable production input data.
 
-Total prediction count
+---
 
-Predicted churn rate
+# 🧪 Testing
 
-Average churn probability
+The project contains automated tests for:
 
-Average inference latency
-
-Dataset-wise activity
-
-Recent predictions
-
-Prediction probability distribution
-
-Monitoring is currently focused on operational and prediction-level behavior.
-
-True production model-performance monitoring requires later collection of actual customer outcomes (y_true), which are not available at prediction time.
-
-15. Testing
-
-The project includes automated tests covering major components such as:
-
-Configuration loading
-
-Data cleaning
-
+```text
+Configuration
+Cleaning
 Validation
-
 Preprocessing
-
 Metrics
-
-Model factory
-
-Model comparison
-
-Hyperparameter tuning
-
-Threshold optimization
-
-Model artifacts
-
+Model Factory
+Model Comparison
 Training
-
+Hyperparameter Tuning
+Threshold Optimization
+Model Artifacts
 Prediction
+Prediction Pipeline
+Unified Inference
+FastAPI
+```
 
-Prediction pipeline
+Current verified inference/API stage:
 
-Unified inference
-
-FastAPI API
-
-The inference/API integration stage reached:
-
+```text
 37 passed
+```
 
-The final test count may increase as additional monitoring tests are added.
+Run the complete suite:
 
-Run the test suite with:
-
+```bash
 pytest -q
+```
 
-The required condition for the final project is zero test failures.
+The acceptance condition is:
 
-16. Project Structure
+```text
+0 failures
+```
 
+---
+
+# 🗂️ Project Structure
+
+```text
 Customer-Churn-Predictor/
 │
 ├── configs/
@@ -522,6 +639,8 @@ Customer-Churn-Predictor/
 │   │   ├── app.py
 │   │   └── schemas.py
 │   │
+│   ├── features/
+│   │
 │   ├── interfaces/
 │   │   └── inference.py
 │   │
@@ -532,7 +651,8 @@ Customer-Churn-Predictor/
 │   │
 │   ├── monitoring/
 │   │   ├── logger.py
-│   │   └── dashboard.py
+│   │   ├── dashboard.py
+│   │   └── drift.py
 │   │
 │   ├── pipelines/
 │   │   ├── predict_pipeline.py
@@ -541,10 +661,28 @@ Customer-Churn-Predictor/
 │   └── utils/
 │
 ├── tests/
+│   ├── test_artifact.py
+│   ├── test_cleaning.py
+│   ├── test_compare.py
+│   ├── test_config.py
+│   ├── test_inference.py
+│   ├── test_metrics.py
+│   ├── test_model_factory.py
+│   ├── test_predict.py
+│   ├── test_predict_pipeline.py
+│   ├── test_preprocessing.py
+│   ├── test_threshold.py
+│   ├── test_train.py
+│   ├── test_tuning.py
+│   ├── test_validation.py
+│   └── test_api.py
 │
 ├── ui/
 │   ├── app.py
 │   └── Dockerfile
+│
+├── logs/
+│   └── predictions.jsonl
 │
 ├── Dockerfile
 ├── docker-compose.yaml
@@ -553,125 +691,309 @@ Customer-Churn-Predictor/
 ├── requirements.txt
 ├── predict.py
 └── README.md
+```
 
-17. Local Setup
+---
 
-Create/activate the project environment and install dependencies:
+# ⚙️ Configuration-Driven Design
 
-pip install -r requirements.txt
+Dataset-specific settings are defined in:
 
-Run the test suite:
+```text
+configs/
+├── churn_modelling.yaml
+└── ibm_telco.yaml
+```
 
-pytest -q
+A configuration controls:
 
-Run FastAPI:
+```text
+Dataset
+Target
+Dropped Columns
+Categorical Features
+Numerical Features
+Candidate Models
+Selection Metric
+Production Model
+Optuna Settings
+Artifact Path
+Threshold Settings
+```
 
+This design allows the same training and inference architecture to support multiple datasets without creating separate dataset-specific pipelines.
+
+---
+
+# 🧱 Separation of Responsibilities
+
+```text
+┌─────────────────────────────────────────────────────┐
+│                    PRESENTATION                      │
+│                  Streamlit / UI                     │
+├─────────────────────────────────────────────────────┤
+│                       API                           │
+│                    FastAPI                          │
+├─────────────────────────────────────────────────────┤
+│                    INTERFACE                        │
+│                Unified Inference                    │
+├─────────────────────────────────────────────────────┤
+│                    PIPELINES                        │
+│            Training / Prediction Pipelines          │
+├─────────────────────────────────────────────────────┤
+│                     MODELS                          │
+│       Training / Prediction / Artifact Handling     │
+├─────────────────────────────────────────────────────┤
+│                   CONFIGURATION                     │
+│                     YAML                            │
+├─────────────────────────────────────────────────────┤
+│                   MONITORING                        │
+│             Logs / Metrics / Dashboard              │
+└─────────────────────────────────────────────────────┘
+```
+
+This separation keeps:
+
+- Training independent from serving
+- UI independent from ML implementation
+- API independent from model-specific code
+- Dataset-specific behavior in configuration
+- Monitoring independent from prediction logic
+
+---
+
+# 🔄 End-to-End User Flow
+
+```text
+1. User opens Streamlit
+          │
+          ▼
+2. Selects dataset
+          │
+          ▼
+3. Enters customer information
+          │
+          ▼
+4. Clicks "Predict Churn"
+          │
+          ▼
+5. Streamlit sends JSON to FastAPI
+          │
+          ▼
+6. FastAPI validates the request
+          │
+          ▼
+7. InferenceService selects dataset configuration
+          │
+          ▼
+8. Prediction pipeline loads the correct artifact
+          │
+          ▼
+9. Model generates churn probability
+          │
+          ▼
+10. Optimized threshold is applied
+          │
+          ▼
+11. Churn / No Churn is returned
+          │
+          ▼
+12. Streamlit displays the result
+          │
+          ▼
+13. Prediction is logged for monitoring
+```
+
+---
+
+# 🧪 Final Validation Workflow
+
+Before considering the project complete, the complete system should be tested from a clean start:
+
+```bash
+docker compose down
+docker compose build --no-cache
+docker compose up
+```
+
+Then verify:
+
+```text
+✓ FastAPI starts
+✓ /health returns healthy
+✓ /predict works for Churn Modelling
+✓ /predict works for IBM Telco
+✓ Streamlit starts
+✓ Churn Modelling UI prediction works
+✓ IBM Telco UI prediction works
+✓ Prediction logs are created
+✓ Monitoring dashboard reads the logs
+✓ pytest completes with zero failures
+✓ Git working tree is clean
+```
+
+---
+
+# 📋 Project Status
+
+| Component | Status |
+|---|:---:|
+| 🗂️ Dataset integration | ✅ |
+| 🧹 Cleaning & validation | ✅ |
+| ⚙️ Preprocessing | ✅ |
+| 🔍 Model comparison | ✅ |
+| 🎯 Optuna tuning | ✅ |
+| 📐 Threshold optimization | ✅ |
+| 🧠 Final model training | ✅ |
+| 📦 Production artifacts | ✅ |
+| 🔌 Unified inference | ✅ |
+| 🌐 FastAPI | ✅ |
+| 🖥️ Streamlit UI | ✅ |
+| 🐳 Docker | ✅ |
+| 🔗 Docker Compose | ✅ |
+| 📈 Prediction logging | ✅ |
+| 📊 Monitoring dashboard | ✅ |
+| 🧪 Automated tests | ✅ |
+| 🔄 Final clean end-to-end validation | ⏳ |
+
+---
+
+# 🔮 Future Improvements
+
+The current system is complete as a production-oriented portfolio project. Possible next-level extensions include:
+
+- 📊 Feature-level drift detection
+- 🎯 Delayed ground-truth performance monitoring
+- 🔄 Automated model retraining
+- 🗃️ Model registry and version management
+- 📡 Prometheus/Grafana metrics
+- 🔐 Authentication and authorization
+- ☁️ Cloud deployment
+- 🔁 CI/CD pipeline
+- 🧪 Automated deployment validation
+- 🧠 Model explainability
+- 📋 Customer retention recommendations
+- 🧩 CRM integration
+
+---
+
+# 🎓 What This Project Demonstrates
+
+This project demonstrates more than classification.
+
+It brings together:
+
+```text
+Machine Learning
+        +
+Software Engineering
+        +
+Configuration Management
+        +
+Testing
+        +
+API Development
+        +
+UI Development
+        +
+Containerization
+        +
+Monitoring
+        =
+End-to-End ML System
+```
+
+The central design goal is to move from:
+
+> **"I trained a churn model."**
+
+to:
+
+> **"I built a reusable, tested, deployable customer churn prediction system."**
+
+---
+
+# 📄 Documentation
+
+Additional architectural documentation:
+
+```text
+CUSTOMER_CHURN_PROJECT_ARCHITECTURE.md
+```
+
+This document contains the detailed repository structure, component responsibilities, data flows, and system architecture.
+
+---
+
+## 🚀 Quick Start
+
+### Local API
+
+```bash
 uvicorn src.api.app:app --reload
+```
 
-Run Streamlit separately:
+### Local UI
 
+```bash
 streamlit run ui/app.py
+```
 
-The Streamlit application normally runs at:
+### Tests
 
-http://localhost:8501
+```bash
+pytest -q
+```
 
-18. Docker Setup
+### Full Docker Application
 
-Build and run everything:
-
+```bash
 docker compose up --build
+```
 
-The application consists of:
+---
 
-FastAPI       → port 8000
-Streamlit     → port 8501
+# 📌 Summary
 
-19. Production Design Principles
+**Customer Churn Predictor** is a configuration-driven, multi-dataset ML system that takes trained Gradient Boosting pipelines from experimentation through optimized production inference and exposes them through a complete application stack:
 
-The project follows several important design principles:
+```text
+                DATA
+                 │
+                 ▼
+        ┌─────────────────┐
+        │   ML Pipeline   │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │ Model Artifacts │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │ Unified Inference│
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │     FastAPI     │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │    Streamlit    │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │ Docker Compose  │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │   Monitoring    │
+        └─────────────────┘
+```
 
-Separation of concerns
-
-Training, inference, API, UI, and monitoring are separated.
-
-Configuration over duplication
-
-Dataset-specific settings live in YAML files instead of separate implementations.
-
-Reproducible inference
-
-The saved artifact contains the preprocessing/model pipeline and decision threshold used for production inference.
-
-Unified interface
-
-Both datasets are accessed through the same inference abstraction.
-
-API/UI separation
-
-The UI does not load models directly. It communicates with FastAPI.
-
-Containerized deployment
-
-The backend and frontend can be started consistently through Docker Compose.
-
-20. Limitations
-
-Current limitations include:
-
-Production labels are not available immediately after prediction, so real-world model performance cannot yet be calculated from prediction logs alone.
-
-Feature-level production drift monitoring is not implemented because raw production feature values are not currently persisted in monitoring logs.
-
-The monitoring system currently focuses on operational and prediction-level signals.
-
-The current application is intended as an end-to-end ML engineering/portfolio system rather than a production customer-retention platform with CRM integration.
-
-21. Future Improvements
-
-Potential extensions include:
-
-Feature-level drift detection
-
-Actual-outcome collection and delayed performance monitoring
-
-Automated model retraining
-
-Model registry/versioning
-
-Prometheus/Grafana metrics
-
-Authentication and authorization
-
-Cloud deployment
-
-CI/CD
-
-Automated model validation before deployment
-
-A/B testing of model versions
-
-Customer-retention recommendation layer
-
-22. Project Status
-
-Current core system:
-
-Dataset Integration             ✅
-Data Cleaning & Validation      ✅
-Preprocessing                   ✅
-Model Comparison                ✅
-Optuna Tuning                   ✅
-Threshold Optimization          ✅
-Final Model Training            ✅
-Model Artifacts                 ✅
-Unified Inference               ✅
-FastAPI                         ✅
-Streamlit UI                    ✅
-Docker                          ✅
-Docker Compose                  ✅
-Prediction Logging              ✅
-Monitoring Dashboard            ✅
-Final End-to-End Validation     Pending
-
-The project is designed to demonstrate the complete path from machine-learning experimentation to a deployable inference service.
+**From raw customer data to a deployable churn prediction service.**
