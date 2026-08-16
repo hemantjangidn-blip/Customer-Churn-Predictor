@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import time
+
+from src.monitoring.logger import log_prediction
+
 from fastapi import FastAPI, HTTPException
 
 from src.api.schemas import (
@@ -40,6 +44,8 @@ def predict(
     request: PredictionRequest,
 ) -> PredictionResponse:
 
+    start_time = time.perf_counter()
+
     try:
         result = inference_service.predict(
             dataset=request.dataset,
@@ -56,6 +62,19 @@ def predict(
             status_code=400,
             detail=str(exc),
         ) from exc
+
+    latency_ms = (
+        time.perf_counter() - start_time
+    ) * 1000
+
+    log_prediction(
+        dataset=result["dataset"],
+        prediction=result["prediction"],
+        churn_probability=result["churn_probability"],
+        threshold=result["threshold"],
+        model_path=result["model_path"],
+        latency_ms=latency_ms,
+    )
 
     return PredictionResponse(
         **result
